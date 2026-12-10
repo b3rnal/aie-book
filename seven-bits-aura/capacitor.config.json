@@ -1,0 +1,8 @@
+{
+  "appId": "com.sevenbits.aura",
+  "appName": "AURA",
+  "webDir": "www",
+  "backgroundColor": "#05060a",
+  "android": { "allowMixedContent": false, "webContentsDebuggingEnabled": true },
+  "ios": { "contentInset": "never", "backgroundColor": "#05060a" }
+}

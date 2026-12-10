@@ -1,0 +1,16 @@
+{
+  "name": "AURA · Seven-bits",
+  "short_name": "AURA",
+  "description": "Fondos vivos generados por IA a partir de tu clima, hora, lugar y temporada.",
+  "lang": "es",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#05060a",
+  "theme_color": "#05060a",
+  "categories": ["personalization", "lifestyle", "entertainment"],
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
