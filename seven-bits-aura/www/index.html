@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#05060a">
+  <meta name="color-scheme" content="dark">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="AURA">
+  <meta name="description" content="AURA by Seven-bits: fondos vivos generados por IA a partir de tu clima, hora, lugar y temporada.">
+  <title>AURA · Seven-bits</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon.svg">
+  <link rel="stylesheet" href="css/aura.css">
+</head>
+<body>
+  <main id="stage" aria-label="Fondo animado">
+    <canvas id="cv-gl"></canvas>
+    <canvas id="cv-2d"></canvas>
+    <canvas id="cv-fx"></canvas>
+    <div class="veil" aria-hidden="true"></div>
+    <div class="grain" aria-hidden="true"></div>
+  </main>
+
+  <!-- Splash: la IA "piensa en voz alta" mientras lee el contexto -->
+  <div id="splash">
+    <div class="splash-core">
+      <div class="orb"><i></i><i></i><i></i></div>
+      <h1>AURA</h1>
+      <p class="by">by <b>SEVEN·BITS</b></p>
+      <pre id="splash-log" aria-live="polite"></pre>
+    </div>
+    <button id="splash-skip" class="ghost">Tocar para continuar</button>
+  </div>
+
+  <header id="hud-top" class="hud">
+    <div class="brand" title="Hoy, en 7 bits">
+      <span class="bits" id="brand-bits"></span>
+      <span class="brand-name">SEVEN·BITS <b>AURA</b></span>
+    </div>
+    <button class="chip" id="ctx-chip" aria-label="Contexto actual">…</button>
+  </header>
+
+  <section id="caption" class="glass hud" aria-live="polite">
+    <div class="caption-meta"><span id="cap-tone"></span><span id="cap-mode"></span></div>
+    <p id="cap-text"></p>
+  </section>
+
+  <nav id="dock" class="hud" aria-label="Acciones">
+    <button class="fab" id="btn-wall" aria-label="Modo fondo de pantalla"><svg viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="3"/><path d="M8 16l3-3 2 2 3-4"/></svg></button>
+    <button class="fab" id="btn-regen" aria-label="Nueva variante"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+    <button class="fab primary" id="btn-panel" aria-label="Abrir Director IA"><svg viewBox="0 0 24 24"><path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z"/></svg></button>
+    <button class="fab" id="btn-save" aria-label="Guardar fondo"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 21h16"/></svg></button>
+    <button class="fab" id="btn-rate" aria-label="Valorar"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></button>
+  </nav>
+
+  <aside id="panel" class="glass" aria-hidden="true">
+    <div class="grip" id="panel-grip"></div>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="ia" class="on">IA</button>
+      <button role="tab" data-tab="escena">Escenas</button>
+      <button role="tab" data-tab="tono">Tono</button>
+      <button role="tab" data-tab="lab">Lab</button>
+      <button role="tab" data-tab="ajustes">Ajustes</button>
+      <button role="tab" data-tab="galeria">Galería</button>
+    </div>
+
+    <div class="tab-body on" data-body="ia">
+      <div class="creation">
+        <div class="swatches" id="swatches"></div>
+        <div>
+          <h2 id="spec-title">—</h2>
+          <p class="muted" id="spec-sub">—</p>
+        </div>
+      </div>
+      <div class="rate-row">
+        <span class="muted">¿Te gusta? La IA aprende de ti</span>
+        <div class="stars" id="stars" role="radiogroup" aria-label="Valoración">
+          <button data-v="1">★</button><button data-v="2">★</button><button data-v="3">★</button><button data-v="4">★</button><button data-v="5">★</button>
+        </div>
+      </div>
+      <h3>Razonamiento del Director</h3>
+      <pre class="log" id="reason-log"></pre>
+      <h3>Motor de decisión</h3>
+      <div class="seg" id="provider-seg">
+        <button data-v="local">En el dispositivo</button>
+        <button data-v="remote">Modelo remoto (LLM)</button>
+      </div>
+      <input id="endpoint" class="field" type="url" placeholder="https://api.tu-dominio.com/aura/director" hidden>
+      <button class="btn" id="btn-reanalyze">Re-analizar contexto</button>
+    </div>
+
+    <div class="tab-body" data-body="escena">
+      <p class="muted">La IA elige según el contexto. Puedes fijar una escena para probarla.</p>
+      <div class="scene-grid" id="scene-grid"></div>
+    </div>
+
+    <div class="tab-body" data-body="tono">
+      <p class="muted">La misma noticia, contada con otra personalidad. El tono también cambia el color y el ritmo.</p>
+      <div class="tone-grid" id="tone-grid"></div>
+      <div class="news glass-inner">
+        <div class="news-head"><span class="pill" id="news-topic">—</span><span class="pill warn">Titular de demostración</span></div>
+        <p id="news-text">—</p>
+        <div class="row">
+          <button class="btn small" id="btn-news-next">Otra noticia</button>
+          <button class="btn small" id="btn-news-caption">Mostrar en pantalla</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-body" data-body="lab">
+      <p class="muted">Simula otro momento y otro clima para ver cómo reacciona la IA.</p>
+      <label class="slider">
+        <span>Hora <b id="hour-val">real</b></span>
+        <input type="range" id="hour" min="0" max="23.75" step="0.25">
+      </label>
+      <button class="btn small" id="btn-hour-real">Usar hora real</button>
+      <h3>Clima</h3>
+      <div class="chips" id="weather-chips"></div>
+    </div>
+
+    <div class="tab-body" data-body="ajustes">
+      <label class="slider"><span>Intensidad <b id="v-intensity"></b></span><input type="range" id="s-intensity" min="0.3" max="1.8" step="0.05"></label>
+      <label class="slider"><span>Velocidad <b id="v-speed"></b></span><input type="range" id="s-speed" min="0.2" max="2.5" step="0.05"></label>
+      <label class="slider"><span>Densidad <b id="v-density"></b></span><input type="range" id="s-density" min="0.3" max="1.8" step="0.05"></label>
+      <h3>Calidad</h3>
+      <div class="seg" id="quality-seg">
+        <button data-v="auto">Auto</button><button data-v="alta">Alta</button><button data-v="eficiente">Batería</button>
+      </div>
+      <label class="toggle"><input type="checkbox" id="t-caption"><span>Mostrar narración</span></label>
+      <label class="toggle"><input type="checkbox" id="t-geo"><span>Usar ubicación precisa (GPS)</span></label>
+      <p class="muted mono" id="perf">—</p>
+    </div>
+
+    <div class="tab-body" data-body="galeria">
+      <p class="muted">Cada día se genera una obra única para este dispositivo. Aquí vive tu historial.</p>
+      <div class="gallery" id="gallery"></div>
+      <button class="btn ghost" id="btn-clear">Borrar memoria y preferencias</button>
+    </div>
+  </aside>
+
+  <div id="toast" role="status"></div>
+
+  <script src="js/core/util.js"></script>
+  <script src="js/core/context.js"></script>
+  <script src="js/core/narrator.js"></script>
+  <script src="js/core/director.js"></script>
+  <script src="js/core/store.js"></script>
+  <script src="js/scenes/registry.js"></script>
+  <script src="js/scenes/flow.js"></script>
+  <script src="js/scenes/glyphs.js"></script>
+  <script src="js/scenes/aurora.js"></script>
+  <script src="js/scenes/typo.js"></script>
+  <script src="js/scenes/glass.js"></script>
+  <script src="js/scenes/neural.js"></script>
+  <script src="js/core/engine.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "name": "aura-director-endpoint",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node director-endpoint.mjs" },
+  "dependencies": { "@anthropic-ai/sdk": "latest" }
+}
