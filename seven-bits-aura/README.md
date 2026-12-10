@@ -73,15 +73,13 @@ Atajos de teclado: `R` nueva variante · `W` modo fondo · `D` panel del Directo
 Sirve `www/` por HTTPS (cualquier hosting estático) → ábrelo en Chrome Android → **Menú ⋮ → Instalar app**. Corre a pantalla completa, offline y con GPS.
 
 ### 3 · App nativa Android (Capacitor)
-Requisitos: Android Studio + JDK 21.
+El proyecto `android/` ya está generado (ícono, pantalla de carga, permiso de ubicación aproximada y avisos nativos para los recordatorios). Requisitos: JDK 21 y Android SDK (o Android Studio).
 ```bash
 npm install
-npm run android:add      # crea el proyecto nativo android/
-npm run android:sync
-npm run android:open     # compila y ejecuta desde Android Studio
+npx cap sync android                          # copia www/ al proyecto nativo
+cd android && ./gradlew assembleDebug         # → app/build/outputs/apk/debug/app-debug.apk
 ```
-Para el GPS añade a `android/app/src/main/AndroidManifest.xml`:
-`<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />`
+O `npm run android:open` para compilar y ejecutar desde Android Studio. El APK de depuración se instala directo en el teléfono (activa *Instalar apps de origen desconocido*); para Google Play hace falta un AAB firmado con tu llave de publicación.
 
 ### 4 · iOS (mismo código)
 Requisitos: macOS + Xcode. `npm run ios:add && npx cap sync ios && npm run ios:open`. Añade `NSLocationWhenInUseUsageDescription` en `Info.plist`.
