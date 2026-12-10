@@ -16,7 +16,7 @@
   /** Titulares de DEMOSTRACIÓN (ficticios), cada uno narrado en 5 tonos. */
   const NEWS = [
     {
-      id: 'exoplaneta', topic: 'Ciencia', mood: 'wonder',
+      id: 'exoplaneta', positive: true, topic: 'Ciencia', mood: 'wonder',
       kids: '¡Unos científicos encontraron señales de agua en un planeta lejano! Quizá algún día sepamos si tiene nubes como las nuestras. ☁️',
       fun: 'Un telescopio espacial le hizo zoom a un planeta lejano y ¡sorpresa! vapor de agua. El universo acaba de mandar un "visto" interesante. 🔭',
       calm: 'Muy lejos, en la luz de otra estrella, un planeta respira vapor de agua. El cosmos se siente un poco menos solo esta noche.',
@@ -24,7 +24,7 @@
       raw: 'Vapor de agua detectado en un exoplaneta. No es prueba de vida. Es un dato: hay química habitable más allá del sistema solar, y apenas empezamos a medirla.',
     },
     {
-      id: 'frio', topic: 'Clima', mood: 'cold',
+      id: 'frio', positive: false, topic: 'Clima', mood: 'cold',
       kids: 'Llegó un frío muy fuerte al norte. ¡Bufanda, gorro y chocolate caliente! Y no olvides abrigar a tus mascotas. 🧣',
       fun: 'El norte decidió jugar a ser congelador: temperaturas en picada y la cobija subiendo al podio de MVP. 🥶',
       calm: 'El aire del norte baja despacio, blanco y quieto. Es temporada de ventanas empañadas y manos alrededor de una taza.',
@@ -32,7 +32,7 @@
       raw: 'Frío extremo en el norte. Las hipotermias matan sobre todo a personas sin techo y adultos mayores. Si puedes ayudar a alguien hoy, hazlo.',
     },
     {
-      id: 'semaforos', topic: 'Tecnología', mood: 'tech',
+      id: 'semaforos', positive: true, topic: 'Tecnología', mood: 'tech',
       kids: '¡Hay semáforos que piensan! Miran cuántos coches pasan y cambian de color para que todos lleguen más rápido. 🚦',
       fun: 'Los semáforos ya tienen cerebro: ahora sí, el "siga, siga" lo decide una IA. Tu claxon puede tomarse vacaciones. 🤖',
       calm: 'En algunas ciudades, la luz de los semáforos aprende el pulso de la calle y deja que el tráfico fluya como un río.',
@@ -40,7 +40,7 @@
       raw: 'IA controlando semáforos: menos espera, sí. También más datos de movilidad de cada ciudadano. La pregunta incómoda es quién los guarda.',
     },
     {
-      id: 'monarcas', topic: 'Naturaleza', mood: 'nature',
+      id: 'monarcas', positive: true, topic: 'Naturaleza', mood: 'nature',
       kids: '¡Las mariposas monarca llegaron a su casa de invierno después de un viaje larguísimo! Son pequeñitas pero muy valientes. 🦋',
       fun: 'Millones de mariposas monarca completaron su road trip anual de miles de kilómetros. Sin GPS, sin escalas, puro talento. 🦋',
       calm: 'Los bosques se tiñen de naranja: las monarcas regresan, una a una, como si el otoño tuviera alas.',
@@ -78,5 +78,11 @@
     return (pool.length ? rng.pick(pool) : rng.pick(NEWS));
   }
 
-  A.Narrator = { TONES, NEWS, contextLine, pickNews, clock };
+  /** Noticias permitidas por el perfil: 'no' → ninguna, 'positivas' → solo buenas noticias. */
+  function newsFor(profile) {
+    if (!profile || profile.noticias === 'no') return [];
+    return profile.noticias === 'positivas' ? NEWS.filter((n) => n.positive) : NEWS;
+  }
+
+  A.Narrator = { TONES, NEWS, contextLine, pickNews, clock, newsFor };
 })(window.AURA);

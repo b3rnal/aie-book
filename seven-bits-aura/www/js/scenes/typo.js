@@ -19,7 +19,7 @@
         off.width = ow; off.height = oh;
         const o = off.getContext('2d');
         let size = Math.min(ow / (word.length * 0.66), oh * 0.24);
-        o.font = `900 ${size}px system-ui, -apple-system, Segoe UI, sans-serif`;
+        o.font = `${env.font ? env.font.weight : 900} ${size}px ${env.font ? env.font.family : 'system-ui, sans-serif'}`;
         o.textAlign = 'center'; o.textBaseline = 'middle'; o.fillStyle = '#fff';
         o.fillText(word, ow / 2, oh * 0.44);
         const d = o.getImageData(0, 0, ow, oh).data, pts = [];

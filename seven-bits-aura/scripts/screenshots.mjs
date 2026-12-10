@@ -28,6 +28,8 @@ const errors = [];
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.type() + ': ' + m.text()); });
 
+// Perfil ya completado: esta prueba cubre escenas; el formulario lo cubre screenshots-v2.mjs
+await page.addInitScript(() => localStorage.setItem('aura.profile.v1', JSON.stringify({ complete: true })));
 await page.goto(url);
 await page.waitForFunction(() => window.AURA.app && window.AURA.app.state.spec, null, { timeout: 20000 });
 await page.waitForTimeout(3200);

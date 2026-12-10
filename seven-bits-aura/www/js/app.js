@@ -20,8 +20,10 @@
   const state = {
     ctx: null, eff: null, spec: null, env: null, prefs: A.Store.prefs(),
     variant: 0, forceScene: null, caption: 'context', newsIdx: 0, typing: 0, gatheredAt: 0,
+    profile: A.Profile.get(), forceLens: [], lensMode: 'auto', themePreview: null, activeTheme: null,
+    newsStatus: 'demo', newsItems: [], newsKey: '', cloudStatus: 'none',
   };
-  const engine = new A.Engine({ gl: $('#cv-gl'), c2d: $('#cv-2d'), fx: $('#cv-fx'), stage: $('#stage') });
+  const engine = new A.Engine({ gl: $('#cv-gl'), c2d: $('#cv-2d'), style: $('#cv-style'), fx: $('#cv-fx'), stage: $('#stage') });
   engine.mode = state.prefs.settings.quality;
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -33,6 +35,8 @@
     const t = $('#toast'); t.textContent = msg; t.classList.add('show');
     clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
   }
+  A.UI = A.UI || {};
+  A.UI.toast = toast;
 
   /* Logo: el día del año, en 7 bits. */
   function renderBits(el, value) {
@@ -52,23 +56,45 @@
     return {
       spec, palette: spec.palette, params: spec.params, words: spec.words, tokens,
       live: { intensity: s.intensity, speed: s.speed, density: s.density },
-      rng: new Rng(spec.seed), noise: createNoise(spec.seed), pointer: { x: 0, y: 0, active: false },
+      rng: new Rng(spec.seed), noise: createNoise(spec.seed), pointer: { x: 0, y: 0, active: false }, font: spec.typography,
       clock: () => A.Narrator.clock(state.ctx.overrides.hour != null ? state.ctx.overrides.hour : nowHour()),
     };
   }
 
   async function regenerate(opts = {}) {
     state.eff = A.Context.effective(state.ctx);
+    state.profile = A.Profile.get();
+    state.activeTheme = state.themePreview || A.Themes.active(state.eff, state.profile)[0] || null;
     const p = state.prefs;
     const spec = await A.Director.generate(state.eff, {
       variant: state.variant, tone: p.tone, forceScene: state.forceScene, prefs: p, provider: p.provider, endpoint: p.endpoint,
+      profile: state.profile, theme: state.activeTheme, forceLens: state.forceLens,
     });
     state.spec = spec;
+    state.cloudStatus = spec.provider === 'remote' ? 'ok' : p.provider === 'remote' ? 'error' : 'none';
+    await refreshNews();
     state.env = buildEnv(spec, state.eff);
     applyTheme(spec);
     engine.mount(spec, state.env);
     renderAll();
     if (opts.remember) setTimeout(snapshot, 1800);
+  }
+
+  /** Noticias: desactivadas, en vivo desde tu servidor, demo, o "hoy sin noticias" si falla. */
+  async function refreshNews() {
+    const prof = state.profile, ep = (state.prefs.newsEndpoint || '').trim();
+    const key = [state.ctx.dayKey, ep, prof.noticias, state.ctx.place.country].join('|');
+    if (key === state.newsKey) return;
+    state.newsKey = key;
+    if (prof.noticias === 'no') { state.newsStatus = 'off'; state.newsItems = []; return; }
+    if (!ep) { state.newsStatus = 'demo'; state.newsItems = A.Narrator.newsFor(prof); return; }
+    try {
+      const res = await A.util.withTimeout(fetch(ep + (ep.includes('?') ? '&' : '?') + 'country=' + encodeURIComponent(state.ctx.place.country)), 8000);
+      if (!res.ok) throw new Error(res.status);
+      let items = (await res.json()).filter((n) => n && n.topic && ['kids', 'fun', 'calm', 'serious', 'raw'].every((t) => typeof n[t] === 'string'));
+      if (prof.noticias === 'positivas') items = items.filter((n) => n.positive);
+      state.newsItems = items; state.newsStatus = items.length ? 'live' : 'unavailable';
+    } catch (e) { state.newsItems = []; state.newsStatus = 'unavailable'; }
   }
 
   async function gatherContext() {
@@ -84,11 +110,14 @@
     r.setProperty('--accent-2', spec.palette.accent);
     r.setProperty('--grain', String(spec.params.grain + 0.03));
     document.querySelector('meta[name=theme-color]').setAttribute('content', spec.palette.bg0);
+    const ty = spec.typography;
+    r.setProperty('--display-font', ty.family); r.setProperty('--display-weight', String(ty.weight));
+    r.setProperty('--display-case', ty.case); r.setProperty('--display-spacing', ty.spacing); r.setProperty('--display-style', ty.style);
   }
 
   /* ---------- Render de interfaz ---------- */
   function renderAll() {
-    renderChip(); renderCaption(); renderIA(); renderScenes(); renderTones(); renderNews(); renderLab(); renderSettings(); renderGallery();
+    renderChip(); renderCaption(); renderIA(); renderScenes(); renderTones(); renderNews(); renderLab(); renderSettings(); renderGallery(); renderEstilo();
     $('#btn-rate').classList.toggle('rated', A.Store.ratingOf(state.spec) > 0);
   }
 
@@ -111,11 +140,13 @@
   }
 
   function renderCaption() {
-    const tone = TONES[state.prefs.tone];
+    const tone = TONES[state.spec.tone];
     $('#caption').classList.toggle('off', !state.prefs.settings.caption);
     $('#cap-tone').textContent = `${tone.icon} ${tone.name} · ${tone.rating}`;
-    const news = A.Narrator.NEWS[state.newsIdx];
-    $('#cap-mode').textContent = state.caption === 'news' ? news.topic + ' · demo' : state.spec.sceneName;
+    const items = state.newsItems;
+    const news = items.length ? items[state.newsIdx % items.length] : null;
+    if (!news) state.caption = 'context';
+    $('#cap-mode').textContent = state.caption === 'news' ? news.topic + (state.newsStatus === 'demo' ? ' · demo' : '') : state.spec.edition;
     const text = state.caption === 'news' ? news[tone.id] : A.Narrator.contextLine(state.eff, tone.id);
     typeInto($('#cap-text'), text);
   }
@@ -148,14 +179,19 @@
   }
 
   function renderTones() {
+    const allowed = A.Profile.allowedTones(state.profile);
     $('#tone-grid').innerHTML = Object.values(TONES).map((t) =>
-      `<button class="tone ${t.id === state.prefs.tone ? 'on' : ''}" data-tone="${t.id}"><span class="e">${t.icon}</span><b>${t.name}</b><small>${t.badge} · ${t.rating}</small></button>`).join('');
+      `<button class="tone ${t.id === state.spec.tone ? 'on' : ''} ${allowed.includes(t.id) ? '' : 'locked'}" data-tone="${t.id}"><span class="e">${allowed.includes(t.id) ? t.icon : '🔒'}</span><b>${t.name}</b><small>${t.badge} · ${t.rating}</small></button>`).join('');
   }
 
   function renderNews() {
-    const n = A.Narrator.NEWS[state.newsIdx];
+    const items = state.newsItems, n = items.length ? items[state.newsIdx % items.length] : null;
+    if (!n) {
+      const src = A.Insights.sources({ cloud: state.cloudStatus, news: state.newsStatus }).news;
+      $('#news-topic').textContent = src.label; $('#news-text').textContent = src.detail; return;
+    }
     $('#news-topic').textContent = n.topic;
-    $('#news-text').textContent = n[state.prefs.tone];
+    $('#news-text').textContent = n[state.spec.tone];
   }
 
   function renderLab() {
@@ -170,6 +206,8 @@
     for (const k of ['intensity', 'speed', 'density']) { $('#s-' + k).value = s[k]; $('#v-' + k).textContent = '×' + (+s[k]).toFixed(2); }
     $$('#quality-seg button').forEach((b) => b.classList.toggle('on', b.dataset.v === s.quality));
     $('#t-caption').checked = s.caption; $('#t-geo').checked = s.geo;
+    $('#t-studio').checked = !!state.prefs.studio; $('#tab-estudio').hidden = !state.prefs.studio;
+    $('#news-endpoint').value = state.prefs.newsEndpoint || '';
   }
 
   function renderGallery() {
@@ -179,6 +217,51 @@
         ${e.thumb ? `<img src="${e.thumb}" alt="">` : `<span class="ph" style="background:linear-gradient(160deg,${e.palette.c1},${e.palette.bg0})"></span>`}
         <div><b>${esc(e.title)}</b>${esc(e.dayKey)} · #${e.variant}<br><span class="st">${'★'.repeat(e.rating)}${'☆'.repeat(5 - e.rating)}</span></div>
       </button>`).join('') : '<p class="muted">Aún no hay obras guardadas.</p>';
+  }
+
+  function renderEstilo() {
+    const s = state.spec, sw = (p) => ['bg1', 'c1', 'c2', 'accent'].map((k) => `<i style="background:${p[k]}"></i>`).join('');
+    $('#edition-card').innerHTML = `<div class="swatches">${sw(s.palette)}</div>
+      <div><b class="display-font">${esc(s.edition)}</b><small class="muted"> ${esc(s.lens.era)} · ${esc(s.lens.origin)}</small><p class="muted small">${esc(s.lens.desc)}</p></div>`;
+    $$('#lens-mode button').forEach((b) => b.classList.toggle('on', b.dataset.v === state.lensMode));
+    $('#lens-grid').innerHTML = A.Styles.LENSES.map((l) => {
+      const f = l.font, today = s.lens.id === l.id || (s.lens2 && s.lens2.id === l.id);
+      return `<button class="lens ${state.forceLens.includes(l.id) ? 'on' : ''} ${today ? 'today' : ''}" data-lens="${l.id}">
+        <span class="lsw">${sw(l.palettes[0])}</span>
+        <b style="font-family:${f.family};font-weight:${f.weight};text-transform:${f.case};letter-spacing:${f.spacing};font-style:${f.style}">${esc(l.name)}</b>
+        <small>${esc(l.era)} · ${esc(l.origin)}</small></button>`;
+    }).join('');
+  }
+
+  let sceneTimer;
+  /** Cambia solo la escena (con fundido) conservando la edición del día. La usa la Revista. */
+  function showScene(id) {
+    if (!state.spec || !A.Director.CATALOG[id] || (engine.spec && engine.spec.scene === id)) return;
+    const st = $('#stage'); st.classList.add('fade');
+    clearTimeout(sceneTimer);
+    sceneTimer = setTimeout(() => {
+      const s = Object.assign({}, state.spec, { scene: id, sceneName: A.Director.CATALOG[id].name });
+      engine.mount(s, buildEnv(s, state.eff));
+      st.classList.remove('fade');
+    }, 280);
+  }
+
+  function previewTheme(theme) { state.themePreview = theme; return regenerate(); }
+
+  function openOnboarding() {
+    const ob = $('#onboard'); ob.classList.add('open'); ob.setAttribute('aria-hidden', 'false');
+    A.UI.renderProfileForm($('#onboard-form'), onProfileSaved, { intro: true });
+  }
+  async function onProfileSaved(p) {
+    state.profile = p;
+    state.prefs.tone = A.Profile.resolveTone((A.Profile.PERSONAS[p.persona] || {}).tone, p);
+    state.prefs.settings.caption = p.texto !== 'minimo';
+    savePrefs();
+    const ob = $('#onboard'); ob.classList.remove('open'); ob.setAttribute('aria-hidden', 'true');
+    state.newsKey = '';
+    await regenerate({ remember: true });
+    toast(`Tu AURA está lista: edición ${state.spec.edition} ✦`);
+    if (p.texto === 'revista') setTimeout(() => A.UI.openMagazine(A.app), 900);
   }
 
   /* ---------- Acciones ---------- */
@@ -231,6 +314,8 @@
     $$('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
     $$('.tab-body').forEach((b) => b.classList.toggle('on', b.dataset.body === tab));
     if (tab === 'ia') renderIA();
+    if (tab === 'perfil') A.UI.renderProfileForm($('#profile-form'), (p) => { onProfileSaved(p); toast('Perfil actualizado'); });
+    if (tab === 'estudio') A.UI.renderStudio($('#studio'), A.app);
   }
 
   function setWall(on) {
@@ -244,6 +329,25 @@
 
   function bindUI() {
     $('#btn-panel').onclick = () => (panel.classList.contains('open') ? closePanel() : openPanel());
+    $('#btn-mag').onclick = () => { closePanel(); A.UI.openMagazine(A.app); };
+    $('#lens-mode').onclick = async (e) => {
+      const v = e.target.dataset.v; if (!v) return;
+      state.lensMode = v;
+      if (v === 'auto') { state.forceLens = []; await regenerate(); }
+      else if (v === 'one') state.forceLens = state.forceLens.slice(0, 1);
+      renderEstilo();
+    };
+    $('#lens-grid').onclick = async (e) => {
+      const b = e.target.closest('[data-lens]'); if (!b) return;
+      const id = b.dataset.lens;
+      if (state.lensMode === 'auto') state.lensMode = 'one';
+      if (state.lensMode === 'one') state.forceLens = [id];
+      else state.forceLens = state.forceLens.includes(id) ? state.forceLens.filter((x) => x !== id) : state.forceLens.concat(id).slice(-2);
+      await regenerate();
+      toast('Edición: ' + state.spec.edition);
+    };
+    $('#t-studio').onchange = (e) => { state.prefs.studio = e.target.checked; savePrefs(); renderSettings(); if (e.target.checked) toast('Modo Estudio activo: pestaña «Estudio»'); };
+    $('#news-endpoint').onchange = async (e) => { state.prefs.newsEndpoint = e.target.value.trim(); savePrefs(); state.newsKey = ''; await refreshNews(); renderCaption(); renderNews(); };
     $('#panel-grip').onclick = closePanel;
     $('#btn-wall').onclick = () => setWall(true);
     $('#btn-regen').onclick = async () => { state.variant++; await regenerate({ remember: true }); toast(`Variante #${state.variant} · ${state.spec.title}`); };
@@ -278,10 +382,11 @@
     };
     $('#tone-grid').onclick = async (e) => {
       const c = e.target.closest('[data-tone]'); if (!c) return;
+      if (!A.Profile.allowedTones(state.profile).includes(c.dataset.tone)) return toast('Tono bloqueado por la edad del perfil');
       state.prefs.tone = c.dataset.tone; savePrefs(); await regenerate();
     };
-    $('#btn-news-next').onclick = () => { state.newsIdx = (state.newsIdx + 1) % A.Narrator.NEWS.length; renderNews(); if (state.caption === 'news') renderCaption(); };
-    $('#btn-news-caption').onclick = () => { state.caption = 'news'; state.prefs.settings.caption = true; savePrefs(); renderCaption(); closePanel(); };
+    $('#btn-news-next').onclick = () => { state.newsIdx = (state.newsIdx + 1) % Math.max(1, state.newsItems.length); renderNews(); if (state.caption === 'news') renderCaption(); };
+    $('#btn-news-caption').onclick = () => { if (!state.newsItems.length) return toast('Hoy sin noticias: la revista sigue con contenido local'); state.caption = 'news'; state.prefs.settings.caption = true; savePrefs(); renderCaption(); closePanel(); };
 
     $('#hour').oninput = (e) => {
       state.ctx.overrides.hour = +e.target.value;
@@ -333,7 +438,8 @@
       if (e.key === 'r') $('#btn-regen').click();
       if (e.key === 'w') setWall(!document.body.classList.contains('wall'));
       if (e.key === 'd') $('#btn-panel').click();
-      if (e.key === 'Escape') { closePanel(); setWall(false); }
+      if (e.key === 'm') $('#btn-mag').click();
+      if (e.key === 'Escape') { closePanel(); setWall(false); if ($('#mag').classList.contains('open')) A.UI.closeMagazine(A.app); }
     });
   }
   let debounceT2;
@@ -379,12 +485,14 @@
     await sleep(Math.max(600, 2600 - (performance.now() - t0)));
     hideSplash();
     setInterval(tick, 30000);
+    setInterval(() => A.Reminders.due().forEach((r) => { toast('⏰ ' + r.text); A.Reminders.notify(r); }), 20000);
+    if (!state.profile.complete) setTimeout(openOnboarding, 700);
   }
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !window.Capacitor) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 
-  A.app = { state, engine, regenerate };
+  A.app = { state, engine, regenerate, showScene, previewTheme, rate, savePrefs, openOnboarding };
   boot().catch((e) => { console.error(e); splashStep('Error: ' + e.message); });
 })(window.AURA);

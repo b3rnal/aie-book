@@ -25,7 +25,7 @@
         o.fillStyle = '#fff'; o.textAlign = 'center'; o.textBaseline = 'middle';
         const clock = env.clock();
         const big = Math.min(mcols / (clock.length * 0.6), mrows * 0.2);
-        o.font = `800 ${big}px system-ui, sans-serif`;
+        o.font = `800 ${big}px ${env.font ? env.font.family : 'system-ui, sans-serif'}`;
         o.fillText(clock, mcols / 2, mrows * 0.4);
         const city = (env.words[1] || '').slice(0, 14);
         o.font = `800 ${Math.min(mcols / (city.length * 0.72 + 1), big * 0.36)}px system-ui, sans-serif`;

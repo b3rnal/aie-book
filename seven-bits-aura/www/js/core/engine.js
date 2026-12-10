@@ -9,7 +9,8 @@
 
   class Engine {
     constructor(els) {
-      this.els = els;                 // { gl, c2d, fx, stage }
+      this.els = els;                 // { gl, c2d, style, fx, stage }
+      this.style = new A.Styles.StyleLayer(els.style);
       this.scene = null; this.env = null; this.kind = null;
       this.quality = 1; this.mode = 'auto';
       this.raf = 0; this.last = 0; this.t = 0; this.ema = 16.7; this.slow = 0;
@@ -56,6 +57,7 @@
       for (const c of [target, this.els.fx]) { c.width = w; c.height = h; }
       this.W = w; this.H = h; this.curDpr = dpr;
       this.scene.resize(w, h, dpr);
+      this.style.set(this.spec.motif || 'none', this.env.palette, new Rng(this.spec.seed ^ 0x5eb), w, h, dpr);
       this._buildFx();
     }
 
@@ -69,6 +71,7 @@
       this.raf = requestAnimationFrame(this._loop);
       const dt = Math.min(now - this.last, 100); this.last = now; this.t += dt;
       this.scene.frame(this.t, dt);
+      this.style.frame(this.t, dt, this.env.live.intensity);
       this._fxFrame(dt);
       this._autoQuality(dt);
     }
@@ -144,6 +147,7 @@
       out.width = Math.round(src.width * scale); out.height = Math.round(src.height * scale);
       const c = out.getContext('2d');
       c.drawImage(src, 0, 0, out.width, out.height);
+      if (this.style.draw) c.drawImage(this.els.style, 0, 0, out.width, out.height);
       if (this.fx.on) c.drawImage(this.els.fx, 0, 0, out.width, out.height);
       if (watermark) {
         const s = out.width / 400;

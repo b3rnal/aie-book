@@ -245,5 +245,5 @@
     return c;
   }
 
-  A.Context = { gather, effective, classifyWeather, WEATHER_LABEL, clampHour: (h) => clamp(h, 0, 23.99) };
+  A.Context = { gather, effective, classifyWeather, moonPhase, WEATHER_LABEL, clampHour: (h) => clamp(h, 0, 23.99) };
 })(window.AURA);

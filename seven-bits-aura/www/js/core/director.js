@@ -96,23 +96,33 @@
 
   /** Motor local: heurístico, determinista y explicable. */
   function generateLocal(ctx, opts) {
-    const tone = A.Narrator.TONES[opts.tone] || A.Narrator.TONES.calm;
+    const profile = opts.profile || A.Profile.get();
+    const persona = A.Profile.vector(profile);
+    const tone = A.Narrator.TONES[A.Profile.resolveTone(opts.tone, profile)];
+    const theme = opts.theme || null, tp = theme && theme.proposal;
     const seed = hashString(ctx.daySeed + ':' + (opts.variant || 0) + ':' + (ctx.overrides.hour ?? '') + ':' + (ctx.overrides.weather ?? ''));
     const rng = new Rng(seed);
     const news = A.Narrator.pickNews(ctx, rng.fork('news'));
     const f = features(ctx, news.mood);
     const bias = (opts.prefs && opts.prefs.sceneBias) || {};
+    const pa = A.Profile.sceneAffinity(profile);
 
     const scores = Object.entries(CATALOG).map(([id, def]) => {
       let s = 0;
       for (const k in def.aff) s += def.aff[k] * (f[k] || 0);
       const learned = (bias[id] || 0) * 0.55;
       const jitter = rng.float(0, 0.65); // variedad diaria controlada
-      return { id, score: s + learned + jitter, learned };
+      return { id, score: s + learned + (pa[id] || 0) * 0.45 + jitter, learned };
     }).sort((a, b) => b.score - a.score);
 
-    const sceneId = opts.forceScene && CATALOG[opts.forceScene] ? opts.forceScene : scores[0].id;
-    const palette = buildPalette(ctx, f, rng.fork('pal'), tone);
+    const sceneId = opts.forceScene && CATALOG[opts.forceScene] ? opts.forceScene
+      : tp && CATALOG[tp.scene] ? tp.scene : scores[0].id;
+    // Contexto (hora, clima) + estilo (corriente/época/cultura) = paleta final.
+    const contextPal = buildPalette(ctx, f, rng.fork('pal'), tone);
+    const force = opts.forceLens && opts.forceLens.length ? opts.forceLens : tp ? [tp.lens] : null;
+    const lensPick = A.Styles.choose(ctx, persona, profile.estilos, rng.fork('lens'), { force });
+    const lens = lensPick.primary, lens2 = lensPick.secondary;
+    const palette = A.Styles.applyPalette(contextPal, lens, rng.fork('lenspal'));
 
     const w = ctx.weather;
     const toAngle = ((w.windDir + 180) % 360) * Math.PI / 180; // hacia dónde sopla
@@ -121,8 +131,8 @@
 
     const params = {
       density: clamp(0.75 + f.energy * 0.45, 0.4, 1.4),
-      speed: (0.55 + f.energy * 0.8) * tone.speed,
-      turbulence: 0.45 + f.wind * 0.9 + rng.float(0, 0.3),
+      speed: (0.55 + f.energy * 0.8) * tone.speed * (0.75 + persona.energy * 0.5),
+      turbulence: (0.45 + f.wind * 0.9 + rng.float(0, 0.3)) * ((lens.params && lens.params.turbulence) || 1),
       glow: f.night ? 1 : 0.78,
       wind: { x: Math.sin(toAngle), y: -Math.cos(toAngle), strength: f.wind },
       precip: { type: pr[0], intensity: pr[1] },
@@ -134,7 +144,9 @@
       grain: tone.grain,
     };
 
-    const word = moodWord(ctx, f);
+    const word = tp && tp.moodWord ? String(tp.moodWord).toUpperCase().slice(0, 12) : moodWord(ctx, f);
+    const edition = lens2 ? `${lens.name} × ${lens2.name}` : lens.name;
+    const P = A.Profile.PERSONAS[profile.persona] || A.Profile.PERSONAS.sonador;
     const fx = (n) => n.toFixed(2);
     const winner = scores.find((s) => s.id === sceneId);
     const reasoning = [
@@ -145,6 +157,9 @@
       `rasgos · calma ${fx(f.calm)} · energía ${fx(f.energy)} · humedad ${fx(f.wet)} · frío ${fx(f.cold)} · cielo ${fx(f.clear)}`,
       'ranking · ' + scores.slice(0, 3).map((s) => `${CATALOG[s.id].name} ${fx(s.score)}`).join(' › '),
       winner && winner.learned ? `memoria · preferencia aprendida ${winner.learned > 0 ? '+' : ''}${fx(winner.learned)} para ${CATALOG[sceneId].name}` : 'memoria · aún sin valoraciones para esta escena',
+      `perfil · ${P.name} · ritmo ${fx(profile.ritmo)} · edad ${A.Profile.AGES[profile.edad]}${profile.estilos.length ? ' · estilos ' + profile.estilos.length : ''}`,
+      `estilo · ${lens.name} (${lens.era}, ${lens.origin}) por ${lensPick.reason}${lens2 ? ` × motivo de ${lens2.name}` : ''}`,
+      theme ? `tema curado · «${theme.title}» (${theme.status === 'aprobado' ? 'aprobado por el curador' : 'vista previa'})` : 'tema curado · ninguno vigente hoy',
       `tono · ${tone.name} (${tone.rating}) → saturación ×${tone.sat}, ritmo ×${tone.speed}`,
       `decisión · «${CATALOG[sceneId].name}» con paleta «${palette.name}» · palabra ${word}`,
       `semilla · 0x${seed.toString(16).toUpperCase()} · única para este dispositivo y este día`,
@@ -154,8 +169,12 @@
       version: 1, provider: 'local', seed, variant: opts.variant || 0, dayKey: ctx.dayKey,
       scene: sceneId, sceneName: CATALOG[sceneId].name, palette, params, tone: tone.id,
       words: [A.Narrator.clock(ctx.hour), ctx.place.city.toUpperCase(), word, 'SEVEN·BITS'],
-      moodWord: word, newsId: news.id, features: f, reasoning,
-      title: CATALOG[sceneId].name + ' · ' + palette.name,
+      moodWord: word, newsId: news.id, features: f, reasoning, persona,
+      lens: { id: lens.id, name: lens.name, era: lens.era, origin: lens.origin, desc: lens.desc },
+      lens2: lens2 ? { id: lens2.id, name: lens2.name } : null,
+      motif: (lens2 || lens).motif, typography: lens.font, edition,
+      themeId: theme ? theme.id : null, themeTitle: theme ? theme.title : null,
+      title: CATALOG[sceneId].name + ' · ' + edition,
     };
   }
 
@@ -169,7 +188,9 @@
         season: ctx.season, moon: ctx.moon.name, culture: ctx.culture && ctx.culture.label,
         weather: { kind: ctx.weather.kind, temp: ctx.weather.temp, wind: ctx.weather.windSpeed },
       },
-      tone: opts.tone, preferences: opts.prefs && opts.prefs.sceneBias, catalog: Object.keys(CATALOG),
+      tone: base.tone, preferences: opts.prefs && opts.prefs.sceneBias, catalog: Object.keys(CATALOG),
+      lenses: A.Styles.LENSES.map((l) => l.id), lens: base.lens.id,
+      profile: A.Profile.summary(opts.profile || A.Profile.get()), theme: base.themeTitle,
     };
     const res = await A.util.withTimeout(fetch(opts.endpoint, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
@@ -177,13 +198,19 @@
     if (!res.ok) throw new Error('director remoto ' + res.status);
     const ai = await res.json();
     const spec = Object.assign({}, base, { provider: 'remote' });
-    if (ai.scene && CATALOG[ai.scene]) { spec.scene = ai.scene; spec.sceneName = CATALOG[ai.scene].name; }
+    if (ai.scene && CATALOG[ai.scene] && !opts.forceScene) { spec.scene = ai.scene; spec.sceneName = CATALOG[ai.scene].name; }
+    const L = ai.lens && A.Styles.BY_ID[ai.lens];
+    if (L && !(opts.forceLens && opts.forceLens.length)) {
+      spec.lens = { id: L.id, name: L.name, era: L.era, origin: L.origin, desc: L.desc };
+      spec.motif = spec.lens2 ? spec.motif : L.motif; spec.typography = L.font;
+      spec.edition = spec.lens2 ? `${L.name} × ${spec.lens2.name}` : L.name;
+    }
     if (ai.palette) for (const k of ['bg0', 'bg1', 'c1', 'c2', 'accent']) if (HEX.test(ai.palette[k] || '')) spec.palette[k] = ai.palette[k];
     if (ai.palette && ai.palette.name) spec.palette.name = String(ai.palette.name).slice(0, 40);
     if (ai.params) for (const k of ['density', 'speed', 'turbulence', 'glow']) if (typeof ai.params[k] === 'number') spec.params[k] = clamp(ai.params[k], 0.1, 2);
     if (ai.moodWord) { spec.moodWord = String(ai.moodWord).toUpperCase().slice(0, 12); spec.words[2] = spec.moodWord; }
     if (Array.isArray(ai.reasoning)) spec.reasoning = ['proveedor · modelo remoto'].concat(ai.reasoning.slice(0, 10).map(String));
-    spec.title = spec.sceneName + ' · ' + spec.palette.name;
+    spec.title = spec.sceneName + ' · ' + spec.edition;
     return spec;
   }
 
