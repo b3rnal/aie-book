@@ -13,6 +13,16 @@
     typo:   ['Aa', 'Letras con física'],
     glass:  ['◌', 'Tu clima en la ventana'],
     neural: ['⋰', 'El pensamiento de la IA'],
+    fluid:  ['◍', 'Fluido real: inclina y se vierte'],
+    planet: ['◐', 'Tu mundo con el sol de ahora'],
+    swarm:  ['⁂', 'Partículas que forman figuras'],
+    clouds: ['☁', 'Nubes reales en 3D'],
+  };
+  const SENSOR_UI = {
+    gravity: ['Gravedad', 'Inclina el teléfono: la tinta cae hacia donde apuntas. Agítalo para que estalle.'],
+    orbit: ['Órbita', 'Inclina el teléfono para rodear la escena en 3D. Arrastra para girarla.'],
+    look: ['Mirada', 'Inclina el teléfono para mirar otra parte del cielo.'],
+    parallax: ['Profundidad', 'Las capas se mueven a distinta distancia cuando inclinas el teléfono.'],
   };
   const WEATHER_CHIPS = [['', 'Real'], ['clear', 'Despejado'], ['cloudy', 'Nublado'], ['rain', 'Lluvia'], ['storm', 'Tormenta'], ['snow', 'Nieve'], ['fog', 'Niebla']];
   const WEATHER_ICON = { clear: '☀', partly: '⛅', cloudy: '☁', fog: '≋', drizzle: '☂', rain: '☂', snow: '❄', storm: 'ϟ' };
@@ -24,6 +34,7 @@
     newsStatus: 'demo', newsItems: [], newsKey: '', cloudStatus: 'none',
   };
   const engine = new A.Engine({ gl: $('#cv-gl'), c2d: $('#cv-2d'), style: $('#cv-style'), fx: $('#cv-fx'), stage: $('#stage') });
+  A.Sensors.enabled = state.prefs.settings.gyro !== false; engine.depth = state.prefs.settings.depth != null ? state.prefs.settings.depth : 1;
   engine.mode = state.prefs.settings.quality;
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -57,6 +68,7 @@
       spec, palette: spec.palette, params: spec.params, words: spec.words, tokens,
       live: { intensity: s.intensity, speed: s.speed, density: s.density },
       rng: new Rng(spec.seed), noise: createNoise(spec.seed), pointer: { x: 0, y: 0, active: false }, font: spec.typography,
+      cfg: sceneCfg(spec.scene),
       clock: () => A.Narrator.clock(state.ctx.overrides.hour != null ? state.ctx.overrides.hour : nowHour()),
     };
   }
@@ -117,7 +129,7 @@
 
   /* ---------- Render de interfaz ---------- */
   function renderAll() {
-    renderChip(); renderCaption(); renderIA(); renderScenes(); renderTones(); renderNews(); renderLab(); renderSettings(); renderGallery(); renderEstilo();
+    renderChip(); renderCaption(); renderIA(); renderScenes(); renderSceneCfg(); renderTones(); renderNews(); renderLab(); renderSettings(); renderGallery(); renderEstilo();
     $('#btn-rate').classList.toggle('rated', A.Store.ratingOf(state.spec) > 0);
   }
 
@@ -201,6 +213,23 @@
     $('#weather-chips').innerHTML = WEATHER_CHIPS.map(([v, l]) => `<button data-w="${v}" class="${(o.weather || '') === v ? 'on' : ''}">${l}</button>`).join('');
   }
 
+  /** Ajustes propios de cada escena (definidos por la escena) mezclados con lo que guardó el usuario. */
+  function sceneCfg(id) {
+    const def = A.Scenes.get(id), saved = (state.prefs.sceneCfg || {})[id] || {}, cfg = {};
+    for (const c of (def && def.controls) || []) cfg[c.key] = saved[c.key] != null ? saved[c.key] : c.def;
+    return cfg;
+  }
+
+  function renderSceneCfg() {
+    const id = (engine.spec && engine.spec.scene) || state.spec.scene, def = A.Scenes.get(id);
+    const [mode, help] = SENSOR_UI[(def && def.sensor) || 'parallax'];
+    const cfg = state.env && state.env.spec.scene === id ? state.env.cfg : sceneCfg(id);
+    $('#scene-cfg').innerHTML = `<div class="row"><b>${esc(A.Director.CATALOG[id].name)}</b><span class="pill">📱 ${mode}</span></div>
+      <p class="muted">${help}</p>` + ((def && def.controls) || []).map((c) =>
+      `<label class="slider"><span>${c.label} <b data-v="${c.key}">${(+cfg[c.key]).toFixed(2)}</b></span><input type="range" data-k="${c.key}" min="${c.min}" max="${c.max}" step="${c.step}" value="${cfg[c.key]}"></label>`).join('') +
+      ((def && def.controls) ? '<button class="btn small ghost" id="btn-cfg-reset">Valores por defecto</button>' : '');
+  }
+
   function renderSettings() {
     const s = state.prefs.settings;
     for (const k of ['intensity', 'speed', 'density']) { $('#s-' + k).value = s[k]; $('#v-' + k).textContent = '×' + (+s[k]).toFixed(2); }
@@ -208,6 +237,8 @@
     $('#t-caption').checked = s.caption; $('#t-geo').checked = s.geo;
     $('#t-studio').checked = !!state.prefs.studio; $('#tab-estudio').hidden = !state.prefs.studio;
     $('#news-endpoint').value = state.prefs.newsEndpoint || '';
+    $('#t-gyro').checked = s.gyro !== false;
+    $('#s-depth').value = s.depth != null ? s.depth : 1; $('#v-depth').textContent = '×' + (+$('#s-depth').value).toFixed(2);
   }
 
   function renderGallery() {
@@ -427,9 +458,39 @@
     };
     $('#btn-clear').onclick = () => { A.Store.clear(); renderGallery(); renderIA(); toast('Memoria borrada: la IA empieza de cero'); };
 
+    $('#scene-cfg').oninput = (e) => {
+      const k = e.target.dataset && e.target.dataset.k; if (!k) return;
+      const id = engine.spec.scene, v = +e.target.value;
+      state.env.cfg[k] = v;                                   // en vivo, sin regenerar
+      (state.prefs.sceneCfg[id] = state.prefs.sceneCfg[id] || {})[k] = v;
+      $(`#scene-cfg [data-v="${k}"]`).textContent = v.toFixed(2);
+      debounce2(savePrefs);
+    };
+    $('#scene-cfg').onclick = (e) => {
+      if (e.target.id !== 'btn-cfg-reset') return;
+      const id = engine.spec.scene; delete state.prefs.sceneCfg[id]; savePrefs();
+      Object.assign(state.env.cfg, sceneCfg(id)); renderSceneCfg();
+    };
+    $('#t-gyro').onchange = async (e) => {
+      state.prefs.settings.gyro = e.target.checked; A.Sensors.enabled = e.target.checked; savePrefs();
+      if (e.target.checked && A.Sensors.needsPermission()) { const ok = await A.Sensors.enable(); if (!ok) toast('Sin permiso de movimiento: se usará una deriva suave'); }
+    };
+    $('#s-depth').oninput = (e) => {
+      const v = +e.target.value; state.prefs.settings.depth = v; engine.depth = v;
+      $('#v-depth').textContent = '×' + v.toFixed(2); debounce2(savePrefs);
+    };
+    $('#btn-recenter').onclick = () => { A.Sensors.recenter(); toast('Inclinación recentrada'); };
+    // iOS pide permiso de movimiento tras un toque: lo solicitamos en el primero
+    $('#stage').addEventListener('pointerdown', function ask() {
+      $('#stage').removeEventListener('pointerdown', ask);
+      if (state.prefs.settings.gyro !== false && A.Sensors.needsPermission()) A.Sensors.enable();
+    });
+
     let fpsT = 0;
+    const SRC = { gyro: 'giroscopio activo', pointer: 'ratón', auto: 'deriva automática (sin giroscopio)' };
     engine.onFps = (fps) => {
       const n = performance.now(); if (n - fpsT < 1000) return; fpsT = n;
+      $('#sensor-src').textContent = 'Fuente: ' + SRC[A.Sensors.source];
       $('#perf').textContent = `${fps.toFixed(0)} fps · ${engine.W}×${engine.H} · dpr ${engine.curDpr.toFixed(2)} · calidad ${engine.mode}${engine.mode === 'auto' ? ' ' + Math.round(engine.quality * 100) + '%' : ''}`;
     };
 

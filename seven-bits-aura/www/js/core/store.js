@@ -12,7 +12,8 @@
 
   const DEFAULT_PREFS = {
     sceneBias: {}, ratings: 0, tone: 'calm', provider: 'local', endpoint: '',
-    settings: { intensity: 1, speed: 1, density: 1, quality: 'auto', caption: true, geo: false },
+    settings: { intensity: 1, speed: 1, density: 1, quality: 'auto', caption: true, geo: false, gyro: true, depth: 1 },
+    sceneCfg: {},
   };
 
   function prefs() {

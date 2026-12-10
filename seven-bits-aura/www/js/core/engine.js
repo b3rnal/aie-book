@@ -15,6 +15,7 @@
       this.quality = 1; this.mode = 'auto';
       this.raf = 0; this.last = 0; this.t = 0; this.ema = 16.7; this.slow = 0;
       this.fx = { drops: [], flash: 0 };
+      this.depth = 1;                 // profundidad del parallax (0 = apagado)
       this.onFps = null;
       this._loop = this._loop.bind(this);
       this._bindPointer();
@@ -25,17 +26,20 @@
     get dpr() {
       const base = Math.min(window.devicePixelRatio || 1, 2);
       const q = this.mode === 'alta' ? 1 : this.mode === 'eficiente' ? 0.6 : this.quality;
-      return Math.max(0.75, base * q);
+      const own = (this.def && this.def.resScale) || 1;   // escenas muy pesadas (nubes) piden menos píxeles
+      return Math.max(own < 1 ? 0.5 : 0.75, base * q * own);
     }
 
     mount(spec, env) {
       this.unmount();
       const def = A.Scenes.get(spec.scene);
-      this.kind = def.kind;
+      this.kind = def.kind; this.def = def;
+      if (def.kind === 'webgl') this._freshGL();
       const canvas = def.kind === 'webgl' ? this.els.gl : this.els.c2d;
       this.els.gl.style.display = def.kind === 'webgl' ? 'block' : 'none';
       this.els.c2d.style.display = def.kind === 'webgl' ? 'none' : 'block';
       this.env = env; this.spec = spec;
+      env.sensors = A.Sensors;
       try {
         this.scene = def.create(canvas, env);
       } catch (e) {
@@ -50,6 +54,17 @@
 
     unmount() { if (this.scene) { this.scene.dispose(); this.scene = null; } }
 
+    /** Cada escena WebGL estrena lienzo y contexto: ninguna hereda texturas ni estado de otra. */
+    _freshGL() {
+      const old = this.els.gl;
+      const lose = old.__gl && old.__gl.getExtension('WEBGL_lose_context');
+      if (lose) lose.loseContext();
+      const c = old.cloneNode(false);
+      old.replaceWith(c); this.els.gl = c;
+      const get = c.getContext.bind(c);
+      c.getContext = (type, o) => { const g = get(type, o); if (g && type !== '2d') c.__gl = g; return g; };
+    }
+
     resize() {
       if (!this.scene) return;
       const dpr = this.dpr, w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
@@ -57,7 +72,8 @@
       for (const c of [target, this.els.fx]) { c.width = w; c.height = h; }
       this.W = w; this.H = h; this.curDpr = dpr;
       this.scene.resize(w, h, dpr);
-      this.style.set(this.spec.motif || 'none', this.env.palette, new Rng(this.spec.seed ^ 0x5eb), w, h, dpr);
+      // las escenas de GPU ya son la obra completa: sin motivos encima
+      this.style.set(this.def && this.def.ownStyle ? 'none' : (this.spec.motif || 'none'), this.env.palette, new Rng(this.spec.seed ^ 0x5eb), w, h, dpr);
       this._buildFx();
     }
 
@@ -70,10 +86,23 @@
     _loop(now) {
       this.raf = requestAnimationFrame(this._loop);
       const dt = Math.min(now - this.last, 100); this.last = now; this.t += dt;
+      A.Sensors.update(dt);
+      this._parallax();
       this.scene.frame(this.t, dt);
       this.style.frame(this.t, dt, this.env.live.intensity);
       this._fxFrame(dt);
       this._autoQuality(dt);
+    }
+
+    /** Profundidad: cada capa se desplaza distinto con la inclinación, como si el teléfono fuera una ventana.
+     *  Las escenas que ya usan el sensor por dentro (gravedad, órbita, mirada) no mueven su lienzo base. */
+    _parallax() {
+      const t = A.Sensors.tilt, d = this.depth * (this.curDpr ? 1 : 0);
+      const own = this.def && this.def.sensor && this.def.sensor !== 'parallax';
+      const tr = (el, px, sc) => { el.style.transform = d ? `translate3d(${(-t.x * px * d).toFixed(2)}px,${(-t.y * px * d).toFixed(2)}px,0) scale(${sc})` : ''; };
+      tr(this.kind === 'webgl' ? this.els.gl : this.els.c2d, own ? 0 : 10, own ? 1 : 1.035);
+      tr(this.els.style, -14, 1.05);
+      tr(this.els.fx, -26, 1.08);
     }
 
     _autoQuality(dt) {

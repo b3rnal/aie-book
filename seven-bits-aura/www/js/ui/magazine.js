@@ -26,7 +26,7 @@
     const src = A.Insights.sources({ cloud: s.cloudStatus, news: s.newsStatus });
     const news = s.newsItems || [];
     const theme = s.activeTheme;
-    const wetScene = ['rain', 'drizzle', 'storm', 'snow', 'fog'].includes(w.kind) ? 'glass' : 'aurora';
+    const wetScene = ['rain', 'drizzle', 'storm', 'snow', 'fog'].includes(w.kind) ? 'glass' : 'clouds';
 
     return [
       { id: 'portada', scene: spec.scene, html: `
@@ -67,7 +67,7 @@
           : `<div class="notice rv"><b>${esc(src.news.label)}</b><p>${esc(src.news.detail)}</p></div>`}
         ${s.newsStatus === 'live' ? srcBadge('cloud') : ''}` },
 
-      { id: 'agenda', dense: true, scene: 'typo', html: `
+      { id: 'agenda', dense: true, scene: 'planet', html: `
         <div class="kicker rv">04 · Fechas y recordatorios</div>
         <ul class="events rv">${events.slice(0, 6).map((ev) => `<li><span class="em">${ev.emoji}</span><div><b>${esc(ev.name)}</b><small>${esc(A.Calendar.CAT_LABEL[ev.cat])} · ${ev.daysLeft === 0 ? 'hoy' : 'en ' + ev.daysLeft + ' d'} · ${esc(A.Calendar.fmt(ev.date))}</small></div></li>`).join('') || '<li class="muted">Sin fechas en tus calendarios elegidos.</li>'}</ul>
         <ul class="events rems rv">${rems.map(({ r, when }) => `<li><span class="em">⏰</span><div><b>${esc(r.text)}</b><small>${esc(when.toLocaleString('es', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))} · ${A.Reminders.REPEAT[r.repeat]}</small></div><button class="x" data-del="${r.id}" aria-label="Borrar">✕</button></li>`).join('')}</ul>
@@ -79,13 +79,13 @@
         </form>
         ${srcBadge('device')}` },
 
-      { id: 'para-ti', dense: true, scene: 'flow', html: `
+      { id: 'para-ti', dense: true, scene: 'fluid', html: `
         <div class="kicker rv">05 · Para ti</div>
         <div class="cards">${insights.map((c) => `<div class="icard rv"><span class="em">${c.icon}</span><div><b>${esc(c.title)}</b><p>${esc(c.text)}</p></div></div>`).join('') || '<p class="muted rv">Hoy todo está en calma. Disfruta tu fondo.</p>'}</div>
         <blockquote class="thought rv">${esc(A.Insights.thought(spec))}</blockquote>
         ${srcBadge('device')}` },
 
-      { id: 'creditos', dense: true, scene: 'glyphs', html: `
+      { id: 'creditos', dense: true, scene: 'swarm', html: `
         <div class="kicker rv">06 · Cómo se hizo esta edición</div>
         <ul class="sources rv">${['device', 'cloud', 'news'].map((k) => `<li class="${src[k].ok ? 'ok' : 'no'}"><b>${src[k].ok ? '●' : '○'} ${esc(src[k].label)}</b><small>${esc(src[k].detail)}</small></li>`).join('')}</ul>
         <pre class="log small rv">${spec.reasoning.slice(-7).map(esc).join('\n')}</pre>

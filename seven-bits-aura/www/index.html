@@ -112,6 +112,11 @@
     <div class="tab-body" data-body="escena">
       <p class="muted">La IA elige según el contexto. Puedes fijar una escena para probarla.</p>
       <div class="scene-grid" id="scene-grid"></div>
+      <div class="scene-cfg glass-inner" id="scene-cfg"></div>
+      <h3>Movimiento</h3>
+      <label class="toggle"><input type="checkbox" id="t-gyro"><span>Usar giroscopio</span></label>
+      <label class="slider"><span>Profundidad 3D <b id="v-depth"></b></span><input type="range" id="s-depth" min="0" max="2" step="0.05"></label>
+      <div class="row"><button class="btn small" id="btn-recenter">Recentrar</button><span class="muted mono" id="sensor-src">—</span></div>
     </div>
 
     <div class="tab-body" data-body="tono">
@@ -174,6 +179,8 @@
   <div id="toast" role="status"></div>
 
   <script src="js/core/util.js"></script>
+  <script src="js/core/sensors.js"></script>
+  <script src="js/core/gl.js"></script>
   <script src="js/core/context.js"></script>
   <script src="js/core/narrator.js"></script>
   <script src="js/core/director.js"></script>
@@ -191,6 +198,10 @@
   <script src="js/scenes/typo.js"></script>
   <script src="js/scenes/glass.js"></script>
   <script src="js/scenes/neural.js"></script>
+  <script src="js/scenes/fluid.js"></script>
+  <script src="js/scenes/planet.js"></script>
+  <script src="js/scenes/swarm.js"></script>
+  <script src="js/scenes/clouds.js"></script>
   <script src="js/core/engine.js"></script>
   <script src="js/ui/profile-form.js"></script>
   <script src="js/ui/studio.js"></script>

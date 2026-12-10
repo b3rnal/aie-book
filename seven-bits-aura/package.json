@@ -1,12 +1,12 @@
 {
   "name": "seven-bits-aura",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "AURA by Seven-bits: fondos vivos generados por IA según clima, hora, lugar y temporada.",
   "scripts": {
     "serve": "npx --yes http-server www -p 5173 -c-1",
     "build:single": "node scripts/build-single.mjs",
-    "shots": "node scripts/screenshots.mjs && node scripts/screenshots-v2.mjs",
+    "shots": "node scripts/screenshots.mjs && node scripts/screenshots-v2.mjs && node scripts/screenshots-v3.mjs",
     "android:add": "npx cap add android",
     "android:sync": "npx cap sync android",
     "android:open": "npx cap open android",

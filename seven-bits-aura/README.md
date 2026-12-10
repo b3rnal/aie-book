@@ -4,6 +4,10 @@
 
 > Prueba de concepto · motor web (Canvas 2D + WebGL) empaquetado con Capacitor → **una sola base de código para Android e iOS**.
 
+| Tinta Viva | Mundo Mínimo | Enjambre | Cielo Vivo · ocaso | Cielo Vivo · noche | Ajustes por escena |
+|---|---|---|---|---|---|
+| ![](docs/shots/41-fluid-tilt.jpg) | ![](docs/shots/43-planet-orbit.jpg) | ![](docs/shots/44-swarm-hora.jpg) | ![](docs/shots/46-clouds-tarde.jpg) | ![](docs/shots/48-clouds-noche.jpg) | ![](docs/shots/49-panel-escena.jpg) |
+
 | Perfil inicial | Revista · portada | Art Déco | Arte popular mx | Bauhaus × Andino | Estudio (curador) |
 |---|---|---|---|---|---|
 | ![](docs/shots/20-onboarding.jpg) | ![](docs/shots/30-mag-portada.jpg) | ![](docs/shots/22-lens-deco.jpg) | ![](docs/shots/23-lens-popular_mx.jpg) | ![](docs/shots/26-lens-bauhaus-andino.jpg) | ![](docs/shots/28-studio-proposal.jpg) |
@@ -20,7 +24,10 @@
 |---|---|
 | **Contexto real** | Zona horaria, país e idioma (sin permisos) · GPS opcional + geocodificación inversa · clima en vivo ([Open-Meteo](https://open-meteo.com), sin API key) · amanecer/ocaso · estación por hemisferio · fase lunar calculada · efemérides (temporada decembrina, Día de Muertos, fiestas patrias…). Sin red, todo tiene respaldo sintetizado. |
 | **Director IA** | Convierte el contexto en un vector de rasgos (calma, energía, humedad, frío, cielo, festivo…), puntúa las 6 escenas, suma lo **aprendido de tus valoraciones** y emite un `DesignSpec` (escena, paleta, parámetros, palabra de ánimo) con su **razonamiento visible**. |
-| **6 escenas** | **Corrientes** (campo de flujo con viento real) · **Código Vivo** (glifos que esculpen hora y ciudad) · **Aurora** (shader WebGL con la luna del día) · **Tipografía Viva** (partículas con física de resorte) · **Cristal** (gotas, nieve, relámpagos, niebla, luciérnagas) · **Red Neural** (el pensamiento de la IA, con las señales reales viajando). |
+| **6 escenas clásicas** | **Corrientes** (campo de flujo con viento real) · **Código Vivo** (glifos que esculpen hora y ciudad) · **Aurora** (shader WebGL con la luna del día) · **Tipografía Viva** (partículas con física de resorte) · **Cristal** (gotas, nieve, relámpagos, niebla, luciérnagas) · **Red Neural** (el pensamiento de la IA, con las señales reales viajando). |
+| **4 escenas de GPU con giroscopio** | **Tinta Viva**: fluido de Navier-Stokes real; inclinas el teléfono y la tinta se vierte, el viento real la empuja, una sacudida la hace estallar, con brillo iridiscente. **Mundo Mínimo**: un planeta diminuto con el sol donde está ahora para ti, tu ciudad marcada con un faro, nubes según el clima de hoy y luces de ciudad de noche; el giroscopio orbita la cámara. **Enjambre**: decenas de miles de partículas en 3D que forman tu hora, la palabra del día, un planeta, un nudo y una galaxia. **Cielo Vivo**: nubes volumétricas con la nubosidad, el viento y la altura del sol reales, reflejadas en un lago; el giroscopio es tu mirada. Inspiración y fuentes en [`docs/inspiracion.md`](docs/inspiracion.md). |
+| **Movimiento y profundidad** | Cada escena declara cómo usa el sensor (gravedad, órbita, mirada o profundidad por capas). Las escenas clásicas ganan *parallax* 3D: fondo, motivos y clima se mueven a distinta distancia. Sin giroscopio responde al ratón o a una deriva suave. iOS pide permiso al primer toque. **Escenas → Movimiento**: activar/desactivar, intensidad de profundidad y recentrar. |
+| **Ajustes por escena** | Cada escena trae sus propios controles (gravedad, iridiscencia, órbita, distancia, nubosidad, tamaño de partícula…), se aplican en vivo y se recuerdan por escena. |
 | **Clima global** | La lluvia, nieve y relámpagos reales se superponen a *cualquier* escena. |
 | **Tonos / personalidades** | Infantil (apto menores) · Divertido · Sereno · Serio · Crudo (+16). Cambian el texto **y** la estética (saturación, ritmo, rebote, grano). Incluye la demo "misma noticia, 5 personalidades". |
 | **Única y diaria** | Semilla = `hash(dispositivo · día · zona)`. A medianoche nace una obra nueva; si el clima cambia, la obra cambia. Historial en la Galería. |
@@ -50,12 +57,13 @@ www/
             narrator.js (tonos + noticias) · store.js (memoria) · engine.js
             styles.js (14 lentes + motivos) · profile.js · calendar.js · reminders.js
             insights.js (análisis en el dispositivo) · themes.js (temas curados)
-  js/scenes/ registry.js + flow, glyphs, aurora, typo, glass, neural
+            sensors.js (giroscopio) · gl.js (utilidades WebGL)
+  js/scenes/ registry.js + flow, glyphs, aurora, typo, glass, neural + fluid, planet, swarm, clouds
   js/ui/     profile-form.js · studio.js · magazine.js
   js/app.js  orquestación + UI
 server/      index.mjs (Director, temas, noticias) · lib/models.mjs (Claude + IA local) · lib/cache.mjs
-scripts/     build-single.mjs (HTML único) · screenshots.mjs + screenshots-v2.mjs (prueba visual)
-docs/        ai-director.md (contrato) · estrategia.md (IA híbrida, costos, curaduría, funding) · shots/
+scripts/     build-single.mjs (HTML único) · screenshots.mjs, -v2, -v3 (prueba visual, giroscopio simulado)
+docs/        ai-director.md (contrato) · inspiracion.md (premios estudiados) · estrategia.md (IA híbrida, costos, curaduría, funding) · shots/
 ```
 
 Cero dependencias en tiempo de ejecución: JavaScript plano, sin bundler. Cada escena cumple un contrato de 3 métodos (`resize`, `frame`, `dispose`), así que añadir una nueva es un archivo.
@@ -85,7 +93,7 @@ O `npm run android:open` para compilar y ejecutar desde Android Studio. El APK d
 Requisitos: macOS + Xcode. `npm run ios:add && npx cap sync ios && npm run ios:open`. Añade `NSLocationWhenInUseUsageDescription` en `Info.plist`.
 
 ### Demo de un solo archivo
-`npm run build:single` → `dist/aura.html`, autocontenido (≈215 KB), para enviar por correo o abrir sin servidor.
+`npm run build:single` → `dist/aura.html`, autocontenido (≈260 KB), para enviar por correo o abrir sin servidor.
 
 ## Tu servidor: Claude + IA local
 

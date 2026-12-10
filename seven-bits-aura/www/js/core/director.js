@@ -21,6 +21,10 @@
     typo:   { name: 'Tipografía Viva',   aff: { festive: 0.9, energy: 0.5, day: 0.5, clear: 0.2 } },
     glass:  { name: 'Cristal',           aff: { wet: 2.2, fog: 0.8, calm: 0.2 } },
     neural: { name: 'Red Neural',        aff: { tech: 1.0, energy: 0.4, night: 0.2 } },
+    fluid:  { name: 'Tinta Viva',        aff: { energy: 0.6, wet: 0.5, festive: 0.4, calm: 0.3, wind: 0.4 } },
+    planet: { name: 'Mundo Mínimo',      aff: { night: 0.7, clear: 0.7, calm: 0.5, tech: 0.2 } },
+    swarm:  { name: 'Enjambre',          aff: { energy: 0.7, festive: 0.7, tech: 0.6, night: 0.3 } },
+    clouds: { name: 'Cielo Vivo',        aff: { day: 0.9, fog: 0.9, calm: 0.5, wet: 0.3, clear: 0.2 } },
   };
 
   const DAY_BASE = {
@@ -142,6 +146,10 @@
       moon: ctx.moon.illumination,
       bounce: tone.bounce,
       grain: tone.grain,
+      // datos crudos para las escenas que dibujan el cielo y el planeta
+      cloud: w.cloud != null ? clamp(w.cloud / 100) : ({ clear: 0.1, partly: 0.4, cloudy: 0.85, fog: 0.9, rain: 0.9, drizzle: 0.8, storm: 1, snow: 0.85 }[w.kind] || 0.4),
+      sky: { hour: ctx.hour, sunrise: w.sunrise, sunset: w.sunset, doy: Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0)) / 864e5) },
+      geo: { lat: ctx.place.lat, lon: ctx.place.lon },
     };
 
     const word = tp && tp.moodWord ? String(tp.moodWord).toUpperCase().slice(0, 12) : moodWord(ctx, f);
