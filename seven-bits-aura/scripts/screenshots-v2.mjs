@@ -20,6 +20,7 @@ const server = createServer(async (req, res) => {
 await mkdir(out, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+await page.addInitScript(() => { window.AURA_NO_IDLE = true; });   // capturas: la interfaz no se retira
 const errors = [];
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 page.on('console', (m) => { if (m.type() === 'error' && !/CORS|ERR_FAILED|Failed to load resource/.test(m.text())) errors.push(m.text()); });

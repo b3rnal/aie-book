@@ -25,6 +25,7 @@ const url = `http://localhost:${server.address().port}/index.html`;
 await mkdir(out, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+await page.addInitScript(() => { window.AURA_NO_IDLE = true; });   // capturas: la interfaz no se retira
 const errors = [];
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 page.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && m.text().includes('AURA'))) errors.push(m.type() + ': ' + m.text()); });
@@ -51,6 +52,13 @@ const plan = [
   { name: '46-clouds-tarde', scene: 'clouds', hour: 18.2, weather: 'partly', tilt: [60, 0], wait: 2500 },
   { name: '47-clouds-dia', scene: 'clouds', hour: 11, weather: 'cloudy', tilt: [45, 10], wait: 2500 },
   { name: '48-clouds-noche', scene: 'clouds', hour: 23, weather: 'partly', tilt: [60, 0], wait: 2500 },
+  // familia Naturaleza (0.4): sistemas emergentes cuyo ADN sale del clima
+  { name: '50-fibonacci-dia', scene: 'phyllo', hour: 12, weather: 'clear', tilt: [60, 0], wait: 4500 },
+  { name: '51-fibonacci-tormenta', scene: 'phyllo', hour: 20, weather: 'storm', tilt: [60, 0], wait: 4500 },
+  { name: '52-micelio-lluvia', scene: 'physarum', hour: 23, weather: 'rain', tilt: [60, 0], wait: 8000 },
+  { name: '53-micelio-niebla', scene: 'physarum', hour: 8, weather: 'fog', tilt: [60, 0], wait: 8000 },
+  { name: '54-morfogenesis-lluvia', scene: 'turing', hour: 9, weather: 'rain', tilt: [60, 0], wait: 7000 },
+  { name: '55-morfogenesis-sol', scene: 'turing', hour: 15, weather: 'clear', tilt: [60, 0], wait: 7000 },
 ];
 for (const s of plan) {
   await tilt(...s.tilt);
@@ -72,16 +80,18 @@ await page.evaluate(() => { document.querySelector('#btn-panel').click(); docume
 await page.waitForTimeout(600);
 await page.screenshot({ path: join(out, '49-panel-escena.png') });
 const cfgOk = await page.evaluate(() => {
-  const r = document.querySelector('#scene-cfg input[data-k="look"]'); if (!r) return 'sin controles';
-  r.value = 1.7; r.dispatchEvent(new Event('input', { bubbles: true }));
-  return window.AURA.app.state.env.cfg.look === 1.7 ? 'ajuste en vivo ✓' : 'el ajuste no llegó a la escena';
+  // el primer control de la escena activa, sea cual sea
+  const r = document.querySelector('#scene-cfg input[data-k]'); if (!r) return 'sin controles';
+  const k = r.dataset.k, v = +r.min + (+r.max - +r.min) * 0.8;
+  r.value = v; r.dispatchEvent(new Event('input', { bubbles: true }));
+  return Math.abs(window.AURA.app.state.env.cfg[k] - +r.value) < 1e-6 ? `ajuste en vivo (${k}) ✓` : 'el ajuste no llegó a la escena';
 });
 console.log('panel de escena →', cfgOk);
 
 // Cambiar muchas veces de escena GPU no debe agotar contextos WebGL
 const ctxOk = await page.evaluate(async () => {
   const app = window.AURA.app;
-  for (let i = 0; i < 24; i++) { app.state.forceScene = ['fluid', 'planet', 'swarm', 'clouds', 'aurora'][i % 5]; await app.regenerate(); await new Promise((r) => setTimeout(r, 60)); }
+  for (let i = 0; i < 24; i++) { app.state.forceScene = ['fluid', 'planet', 'swarm', 'clouds', 'aurora', 'phyllo', 'physarum', 'turing'][i % 8]; await app.regenerate(); await new Promise((r) => setTimeout(r, 60)); }
   const c = app.engine.els.gl.__gl; return c && !c.isContextLost() ? 'contexto vivo tras 24 cambios ✓' : 'contexto perdido';
 });
 console.log('contextos →', ctxOk);

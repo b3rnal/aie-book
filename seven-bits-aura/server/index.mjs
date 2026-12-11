@@ -16,7 +16,7 @@ import { cached, keyOf } from './lib/cache.mjs';
 
 const PORT = process.env.PORT || 8787;
 const STUDIO_KEY = process.env.AURA_STUDIO_KEY || '';
-const SCENES = ['flow', 'glyphs', 'aurora', 'typo', 'glass', 'neural', 'fluid', 'planet', 'swarm', 'clouds'];
+const SCENES = ['flow', 'glyphs', 'aurora', 'typo', 'glass', 'neural', 'fluid', 'planet', 'swarm', 'clouds', 'phyllo', 'physarum', 'turing'];
 const LENSES = ['nouveau', 'deco', 'bauhaus', 'constructivismo', 'ukiyoe', 'popular_mx', 'pop', 'op', 'psicodelia', 'synthwave', 'suizo', 'andino', 'islamica', 'zen'];
 const TONES = ['kids', 'fun', 'calm', 'serious', 'raw'];
 const HEX = { type: 'string', pattern: '^#[0-9a-fA-F]{6}$' };

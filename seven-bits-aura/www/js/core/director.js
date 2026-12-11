@@ -25,6 +25,10 @@
     planet: { name: 'Mundo Mínimo',      aff: { night: 0.7, clear: 0.7, calm: 0.5, tech: 0.2 } },
     swarm:  { name: 'Enjambre',          aff: { energy: 0.7, festive: 0.7, tech: 0.6, night: 0.3 } },
     clouds: { name: 'Cielo Vivo',        aff: { day: 0.9, fog: 0.9, calm: 0.5, wet: 0.3, clear: 0.2 } },
+    // familia «Naturaleza»: organismos generativos cuyo comportamiento sale del ADN del día
+    phyllo:   { name: 'Fibonacci',       aff: { calm: 0.9, clear: 0.7, day: 0.5, festive: 0.6, tech: 0.2 } },
+    physarum: { name: 'Micelio',         aff: { night: 0.9, wet: 0.7, tech: 0.7, energy: 0.4, fog: 0.4 } },
+    turing:   { name: 'Morfogénesis',    aff: { wet: 0.8, cold: 0.5, calm: 0.5, wind: 0.6, tech: 0.4 } },
   };
 
   const DAY_BASE = {

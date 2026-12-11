@@ -261,3 +261,7 @@ textarea.field, select.field { font-family: var(--sans); font-size: 14px; }
 .proposal { margin-top: 12px; padding: 12px; border-radius: 14px; background: rgba(0,0,0,.3); border: 1px solid var(--line); }
 .pr-head { font-size: 18px; letter-spacing: 0; text-transform: none; color: var(--ink); margin: 10px 0 4px; }
 .btn.ok { background: linear-gradient(135deg, rgba(90,220,150,.35), rgba(60,180,220,.3)); }
+
+/* v3 · la obra manda: interfaz que se retira sola */
+body.idle .hud { opacity: 0; pointer-events: none; transform: translateY(6px); transition: opacity .9s ease, transform .9s ease; }
+body.idle #dock { transform: translateX(-50%) translateY(8px); }

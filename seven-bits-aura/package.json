@@ -1,6 +1,6 @@
 {
   "name": "seven-bits-aura",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "AURA by Seven-bits: fondos vivos generados por IA según clima, hora, lugar y temporada.",
   "scripts": {

@@ -17,6 +17,9 @@
     planet: ['◐', 'Tu mundo con el sol de ahora'],
     swarm:  ['⁂', 'Partículas que forman figuras'],
     clouds: ['☁', 'Nubes reales en 3D'],
+    phyllo: ['✿', 'Naturaleza · espirales de oro'],
+    physarum: ['⟡', 'Naturaleza · moho que teje redes'],
+    turing: ['◉', 'Naturaleza · piel de Turing'],
   };
   const SENSOR_UI = {
     gravity: ['Gravedad', 'Inclina el teléfono: la tinta cae hacia donde apuntas. Agítalo para que estalle.'],
@@ -68,7 +71,7 @@
       spec, palette: spec.palette, params: spec.params, words: spec.words, tokens,
       live: { intensity: s.intensity, speed: s.speed, density: s.density },
       rng: new Rng(spec.seed), noise: createNoise(spec.seed), pointer: { x: 0, y: 0, active: false }, font: spec.typography,
-      cfg: sceneCfg(spec.scene),
+      cfg: sceneCfg(spec.scene), genome: A.Genome.from(eff, spec, state.profile),
       clock: () => A.Narrator.clock(state.ctx.overrides.hour != null ? state.ctx.overrides.hour : nowHour()),
     };
   }
@@ -172,7 +175,8 @@
     $$('#stars button').forEach((b) => b.classList.toggle('on', +b.dataset.v <= rating));
     const log = $('#reason-log');
     log.innerHTML = '';
-    s.reasoning.forEach((line, i) => setTimeout(() => {
+    const def = A.Scenes.get(s.scene), dna = def && def.dna && state.env && state.env.genome ? def.dna(state.env.genome) : [];
+    s.reasoning.concat(dna).forEach((line, i) => setTimeout(() => {
       const [k, ...rest] = line.split(' · ');
       log.insertAdjacentHTML('beforeend', `<span class="k">${esc(k)}</span> · ${esc(rest.join(' · '))}\n`);
       log.scrollTop = log.scrollHeight;
@@ -479,6 +483,14 @@
       const v = +e.target.value; state.prefs.settings.depth = v; engine.depth = v;
       $('#v-depth').textContent = '×' + v.toFixed(2); debounce2(savePrefs);
     };
+    // Diseño: la obra manda. Sin tocar la pantalla 7 s, la interfaz se retira; un toque la devuelve.
+    let idleT = 0;
+    const wake = () => {
+      document.body.classList.remove('idle'); clearTimeout(idleT);
+      idleT = setTimeout(() => { if (!window.AURA_NO_IDLE && !document.querySelector('#panel.open, #mag.open, #onboard.open')) document.body.classList.add('idle'); }, 7000);
+    };
+    ['pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, wake, { passive: true }));
+    wake();
     $('#btn-recenter').onclick = () => { A.Sensors.recenter(); toast('Inclinación recentrada'); };
     // iOS pide permiso de movimiento tras un toque: lo solicitamos en el primero
     $('#stage').addEventListener('pointerdown', function ask() {

@@ -26,3 +26,13 @@ Para la versión 0.3 se estudiaron proyectos premiados en los últimos tres año
 - Prix Ars Electronica 2025 (revisado; sus Golden Nica son obras físicas y robóticas, sin técnica trasladable a un fondo de pantalla): [ganadores](https://ars.electronica.art/prix/winners)
 
 > Nota: Awwwards 2025 se identificó a partir de las fichas con la insignia "Site of the Year 2025"; conviene confirmarlo en la página oficial de premios anuales.
+
+## 0.4 · La naturaleza como algoritmo
+
+Después de la crítica de la 0.3 ("falta diseño, falta sistema"), la familia Naturaleza deja de dibujar formas y programa **reglas**. La forma emerge de ellas y la gobiernan varios factores a la vez, como en un organismo vivo.
+
+| Sistema | Fuente | Qué gobierna cada gen |
+|---|---|---|
+| Filotaxis (Fibonacci) | Vogel, H. (1979) *A better way to construct the sunflower head*, Mathematical Biosciences 44 | Pulso → número de semillas (siempre un número de Fibonacci). Viento y lluvia → desviación del ángulo de oro (galaxia). Luz y luna → apertura de pétalos. Estación → caída de semillas. |
+| Physarum (Micelio) | Jones, J. (2010) *Characteristics of pattern formation and evolution in approximations of Physarum transport networks*, Artificial Life 16(2) | Nubes y aridez → ángulo de sensores. Pulso → giro y densidad de la colonia. Humedad → evaporación y difusión del rastro. Calor → velocidad. Viento → deriva. Antes de fijar los rangos se hizo un barrido de parámetros fuera de línea (SA 50–70°, RA ≈ SA/2, SO 4–6, colonia ≈ 50 % de celdas). |
+| Gray-Scott (Morfogénesis) | Turing, A. (1952) *The Chemical Basis of Morphogenesis*. Pearson, J. (1993) *Complex Patterns in a Simple System*, Science 261. Laplaciano de Karl Sims | El clima ordena 6 regímenes de Pearson (F, k) y mezcla los dos más afines. La inclinación hace fluir la química y el dedo siembra reactivo. |
